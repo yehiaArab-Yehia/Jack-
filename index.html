@@ -27,11 +27,17 @@ body{padding:4px;background:radial-gradient(ellipse 120% 18% at 0 62%,#1b63d555,
 #info{background:#070d28dd;border-radius:24px;cursor:pointer}
 #win{position:fixed;inset:0;background:#050a22ee;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9}
 #talk button{font-size:13px;padding:6px 12px;margin:2px}.pl{position:relative}.say{position:absolute;top:0;left:-6px;right:-6px;background:#fff;color:#222;border-radius:12px;padding:5px;font-weight:800;font-size:13px;z-index:3}
+html,body{height:100%;overflow:hidden}body{padding:4px;min-height:0}#lobby{height:100%;overflow:auto}
+#game{height:calc(100vh - 8px);height:calc(100dvh - 8px);display:flex;flex-direction:column;gap:3px}#game>*{flex:none}#game>svg{flex:1 1 0;min-height:0;width:100%;height:100%}
+#info{margin:0;padding:6px;font-size:14px}.pl{width:92px}.av{width:46px;height:46px;line-height:40px;font-size:18px}.av svg{width:28px;margin:6px auto!important}.pl b{font-size:12px}
+#hand{padding-top:10px}#hand button{width:58px;height:78px;margin:0 -2px}#hand button span{font-size:28px}#hand button i{font-size:14px}
+#talk{display:flex;overflow-x:auto;gap:4px;white-space:nowrap}#talk button{flex:none;margin:0;font-size:12px}#tip{margin:0;font-size:13px;min-height:18px}
+#go,#drop,#leave{padding:7px 18px;margin:2px;font-size:15px}#seven{font-size:13px}#seven input{width:60px;padding:2px;margin:0}
 </style>
 <div id="lobby"><div style="margin-top:36px"><svg viewBox="0 0 64 40" style="width:84px"><path d="M6 34L2 8l17 12L32 2l13 18L62 8l-4 26z" fill="#d6ac57"/><path d="M6 37h52" stroke="#d6ac57" stroke-width="3"/></svg></div><h1>جاكارو</h1><p>لعبة البلية</p><input id="nm" placeholder="اسمك" maxlength="12"><br><label class="pick">صورتك (اختياري)<input id="pic" type="file" accept="image/*" hidden></label><br><button id="new">أوضة جديدة</button><br><label><input type="checkbox" id="team"> إحنا فريق واحد</label><br><input id="code" placeholder="كود الأوضة" maxlength="8"><button id="join">ادخل</button></div>
 <div id="game" hidden><div id="info"></div><div class="row" id="top"></div><svg id="board" viewBox="-148 -148 296 296"></svg><div class="row" id="bot"></div><div id="hand"></div>
 <div id="talk"></div><div id="win" hidden><svg viewBox="0 0 64 40" style="width:130px;margin:0"><path d="M6 34L2 8l17 12L32 2l13 18L62 8l-4 26z" fill="#f0cd78"/></svg><h1 id="wt"></h1><button id="again">ماتش تاني</button></div><div id="tip"></div><div id="seven" hidden>خطوات البلية الأولى: <input id="split" type="number" min="1" max="6" value="3"></div>
-<button id="go">العب</button><button id="drop">ارمي الورقة</button><button id="leave">خروج</button></div><div id="err"></div>
+<div><button id="go">العب</button><button id="drop">ارمي الورقة</button><button id="leave">خروج</button></div></div><div id="err"></div>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 const G=(()=>{
@@ -100,6 +106,9 @@ return{create,play,cpu};
 const $=i=>document.getElementById(i),C=['#e53935','#43a047','#1e88e5','#fdd835'],N=['','A','2','3','4','5','6','7','8','9','10','J','Q','K','حرق','إنقاذ'];
 let me=null,S=null,card=null,sel=[];try{me=JSON.parse(localStorage.j)}catch{}
 const P=(a,r)=>[+(Math.cos(a*Math.PI/180)*r).toFixed(1),+(Math.sin(a*Math.PI/180)*r).toFixed(1)],ang=i=>180+(i-98)*3.6;
+const TR=(()=>{const R=122,a=40,b=60,q=[[-R,0],[-R,-a],[-b,-a],[-a,-b],[-a,-R],[0,-R]],p=[];for(let k=0;k<4;k++)q.forEach(([x,y],j)=>{if(k&&!j)return;for(let n=0;n<k;n++)[x,y]=[-y,x];p.push([x,y])});
+ const len=p.slice(1).map((v,i)=>Math.hypot(v[0]-p[i][0],v[1]-p[i][1])),T=len.reduce((s,v)=>s+v,0);
+ return[...Array(100)].map((_,i)=>{let d=((i+2)%100)/100*T,j=0;while(d>len[j]+1e-6)d-=len[j++];const t=d/len[j];return[0,1].map(c=>+(p[j][c]+(p[j+1][c]-p[j][c])*t).toFixed(1))})})();
 let old=null,ac;const at=(s,l)=>l[0]=='t'?s.track[+l.slice(1)]:s.safe[+l[1]][+l[2]];
 document.onpointerdown=()=>{ac=ac||window.AudioContext&&new AudioContext()};
 function tone(f,d){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;o.type='triangle';o.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(.2,ac.currentTime+d);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d+.18);o.start(ac.currentTime+d);o.stop(ac.currentTime+d+.2)}
@@ -108,27 +117,29 @@ function fx(){const now=JSON.stringify([S.track,S.safe]);if(old&&now!=JSON.strin
 const SAY=['دورك يا بطل','هاكلك!','حظك حلو','بحبك','يلا بسرعة'];
 function walk(prev){for(let o=0;o<4;o++){const cells=s=>[...s.track.map((v,i)=>v===o?'t'+i:0),...s.safe[o].map((v,k)=>v===o?'s'+o+k:0)].filter(Boolean),a=cells(prev),b=cells(S),from=a.filter(x=>!b.includes(x)),to=b.filter(x=>!a.includes(x));
  if(from.length!=1||to.length!=1||from[0][0]!='t')continue;
- let i=+from[0].slice(1);const path=[P(ang(i),128)],end=to[0],back=end[0]=='t'&&(i-+end.slice(1)+100)%100==4,stop=end[0]=='t'?+end.slice(1):(o*25+98)%100;
- while(i!=stop){i=(i+(back?99:1))%100;path.push(P(ang(i),128))}
- if(end[0]=='s')for(let k=0;k<=+end[2];k++)path.push(P(ang(stop),115-k*14));
+ let i=+from[0].slice(1);const path=[TR[i]],end=to[0],back=end[0]=='t'&&(i-+end.slice(1)+100)%100==4,stop=end[0]=='t'?+end.slice(1):(o*25+98)%100;
+ while(i!=stop){i=(i+(back?99:1))%100;path.push(TR[i])}
+ if(end[0]=='s')for(let k=0;k<=+end[2];k++)path.push(P(ang(stop),106-k*15));
  const el=document.querySelector(`[data-l="${end}"]`);if(!el||!el.animate||path.length<2)continue;const real=el.previousElementSibling;
  const m=document.createElementNS('http://www.w3.org/2000/svg','circle');m.setAttribute('r',6);m.setAttribute('fill',`url(#m${o})`);$('board').appendChild(m);
  if(real&&real.style)real.style.visibility='hidden';
  m.animate(path.map(([x,y])=>({transform:`translate(${x}px,${y}px)`})),{duration:path.length*130,fill:'forwards'}).onfinish=()=>{m.remove();if(real&&real.style)real.style.visibility=''};
  for(let k=1;k<path.length;k++)tone(420+k*8,k*.13)}}
 function draw(){$('lobby').hidden=true;$('game').hidden=false;
- let h=`<defs><radialGradient id="wd" cx=".4" cy=".35"><stop stop-color="#e2ad6a"/><stop offset="1" stop-color="#a96d34"/></radialGradient>${C.map((c,i)=>`<radialGradient id="m${i}" cx=".35" cy=".3" r=".75"><stop stop-color="#fff"/><stop offset=".3" stop-color="${c}"/><stop offset="1" stop-color="#14080a"/></radialGradient>`).join('')}</defs>
- <circle r="146" cy="3" fill="#0009"/><circle r="145" fill="#6d3f18" stroke="#f0cd78" stroke-width="2.5"/><circle r="140" fill="none" stroke="#14563f" stroke-width="4"/><circle r="137" fill="url(#wd)" stroke="#f0cd78" stroke-width="1.5"/>`;
- for(let k=-3;k<=3;k++)h+=`<path d="M-105 ${k*30}Q-40 ${k*30-18} 10 ${k*30}T108 ${k*30-4}" fill="none" stroke="#7a461a" stroke-opacity=".18" stroke-width="3"/>`;
- const dot=(l,x,y,o,ring)=>{const n=sel.indexOf(l);h+=`<circle cx="${x}" cy="${y}" r="3.7" fill="#3d200c" stroke="${ring||'#f6d49c'}" stroke-width="${ring?1.6:.6}"/>`;
+ const OC='M-62 -142H62L142 -62V62L62 142H-62L-142 62V-62Z';
+ let h=`<defs><radialGradient id="wd" cx=".4" cy=".35"><stop stop-color="#e2ad6a"/><stop offset="1" stop-color="#a96d34"/></radialGradient>${C.map((c,i)=>`<radialGradient id="m${i}" cx=".35" cy=".3" r=".75"><stop stop-color="#fff"/><stop offset=".3" stop-color="${c}"/><stop offset="1" stop-color="#14080a"/></radialGradient>`).join('')}</defs> <filter id="gr" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".008 .11" numOctaves="4" seed="7"/><feColorMatrix values="0 0 0 0 .32 0 0 0 0 .15 0 0 0 0 .03 2.6 0 0 0 -.95"/></filter><clipPath id="oc"><path d="${OC}"/></clipPath>
+ <path d="${OC}" transform="translate(0 4)" fill="#000a" stroke="#000a" stroke-width="8" stroke-linejoin="round"/><path d="${OC}" fill="url(#wd)"/><g clip-path="url(#oc)"><rect x="-146" y="-146" width="292" height="292" filter="url(#gr)"/></g>
+ <path d="${OC}" fill="none" stroke="#4a2408" stroke-width="7" stroke-linejoin="round"/><path d="${OC}" fill="none" stroke="#f0cd78" stroke-width="2" stroke-linejoin="round"/><path d="${OC}" transform="scale(.955)" fill="none" stroke="#f0cd7899" stroke-width="1"/>
+ <path d="M${TR.join('L')}Z" fill="none" stroke="#5a2d0c" stroke-opacity=".35" stroke-width="12" stroke-linejoin="round"/>`;
+ const dot=(l,x,y,o,ring)=>{const n=sel.indexOf(l);h+=`<circle cx="${x}" cy="${y}" r="3.8" fill="#2a1406" stroke="${ring||'#f2c987'}" stroke-width="${ring?1.7:.7}"/>`;
   if(o===null)return;
   h+=`<g class="${old&&at(old,l)!==o?'new':''}"><ellipse cx="${x+1}" cy="${y+2.5}" rx="4.6" ry="3" fill="#0006"/><circle cx="${x}" cy="${y}" r="${n<0?4.7:6}" fill="url(#m${o})" stroke="${n<0?'none':'#fff'}" stroke-width="1.8"/></g>`;
   if(n>=0)h+=`<text x="${x}" y="${y+3}" font-size="8" font-weight="800" fill="#fff" text-anchor="middle">${n+1}</text>`;
   h+=`<circle data-l="${l}" cx="${x}" cy="${y}" r="6.5" fill="transparent"/>`};
- S.track.forEach((o,i)=>dot('t'+i,...P(ang(i),128),o,i%25==0?C[i/25]:null));
+ S.track.forEach((o,i)=>dot('t'+i,...TR[i],o,i%25==0?C[i/25]:null));
  for(let p=0;p<4;p++){const a=ang((p*25+98)%100);
-  S.safe[p].forEach((o,k)=>dot('s'+p+k,...P(a,115-k*14),o,C[p]));
-  const[cx,cy]=P([225,315,45,135][p],82);
+  S.safe[p].forEach((o,k)=>dot('s'+p+k,...P(a,106-k*15),o,C[p]));
+  const[cx,cy]=P([225,315,45,135][p],112);
   [[0,-10],[10,0],[0,10],[-10,0]].forEach(([x,y],k)=>{h+=`<circle cx="${cx+x}" cy="${cy+y}" r="5.6" fill="#3d200c" stroke="${C[p]}" stroke-width="2.4"/>`;if(k<S.home[p])h+=`<circle cx="${cx+x}" cy="${cy+y}" r="4.6" fill="url(#m${p})"/>`})}
  const last=(S.log.match(/(?:لعب|ورقة) (\S+)/)||[])[1];
  h+=`<circle r="37" cy="2" fill="#0004"/><circle r="36" fill="#f3efe6" stroke="#c9a24a" stroke-width="3"/><text y="${last?10:2}" font-size="${last?30:19}" font-weight="800" fill="#8e1b14" text-anchor="middle">${last||'جاكارو'}</text>${last?'':'<text y="24" font-size="22" fill="#b8892c" text-anchor="middle">♠</text>'}`;
